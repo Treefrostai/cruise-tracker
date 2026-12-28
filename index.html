@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="refresh" content="300" />
   <title>Carnival Breeze Live Tracker — DAKboard CPU v5</title>
   <style>
     * {
@@ -20,218 +21,70 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
-    .container {
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      left: 0;
-      display: flex;
-      flex-direction: column;
-    }
-
     .header {
-      position: relative;
-      z-index: 10;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 14px;
+      padding: 0 14px;
       background: #102030;
       border-bottom: 1px solid #1e354d;
-      flex-shrink: 0;
       height: 44px;
-      gap: 12px;
-    }
-
-    .title-group {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .status-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #2ecc71;
-      flex-shrink: 0;
-    }
-
-    .status-dot.offline {
-      background: #e74c3c;
     }
 
     .ship-name {
       font-size: 15px;
       font-weight: 600;
       letter-spacing: 0.2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .ship-ids {
       font-size: 12px;
       color: #8ea7c2;
-      white-space: nowrap;
-    }
-
-    .controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-shrink: 0;
+      margin-left: 10px;
     }
 
     .meta {
       font-size: 12px;
       color: #8ea7c2;
-      white-space: nowrap;
     }
 
-    .refresh-btn {
-      background: #1b3650;
-      color: #e6edf5;
-      border: 1px solid #2b4d6e;
-      border-radius: 4px;
-      padding: 4px 10px;
-      font-size: 12px;
-      cursor: pointer;
-    }
-
-    .map-wrapper {
-      position: relative;
-      flex: 1 1 auto;
+    .map-container {
       width: 100%;
-      min-height: 0;
-      background: #0b1622;
-    }
-
-    .fallback-msg {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      text-align: center;
-      color: #8ea7c2;
-      font-size: 14px;
-      padding: 16px;
-      z-index: 1;
-    }
-
-    iframe {
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border: 0;
-      display: block;
-      z-index: 2;
-      background: transparent;
+      height: calc(100% - 44px);
+      overflow: hidden;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <div class="title-group">
-        <span id="statusDot" class="status-dot" title="Online"></span>
-        <span class="ship-name">Carnival Breeze</span>
-        <span class="ship-ids">IMO 9555723 &middot; MMSI 354842000</span>
-      </div>
-      <div class="controls">
-        <span id="lastUpdated" class="meta">Loading map&hellip;</span>
-        <button id="refreshBtn" class="refresh-btn" type="button">Refresh</button>
-      </div>
+  <div class="header">
+    <div>
+      <span class="ship-name">Carnival Breeze</span>
+      <span class="ship-ids">IMO 9555723 &middot; MMSI 354842000</span>
     </div>
-
-    <div class="map-wrapper">
-      <div class="fallback-msg" id="fallbackMsg">
-        Loading VesselFinder live map for Carnival Breeze&hellip;
-      </div>
-      <iframe
-        id="aisMap"
-        title="Carnival Breeze Live AIS Map"
-        frameborder="0"
-        allowfullscreen
-      ></iframe>
-    </div>
+    <div id="updated" class="meta"></div>
   </div>
 
-  <script>
+  <div class="map-container">
+    <!-- Official VesselFinder embed script (no custom iframe query params) -->
+    <script type="text/javascript">
+      var width = "100%";
+      var height = "100%";
+      var names = true;
+      var imo = "9555723";
+      var show_track = true;
+    </script>
+    <script type="text/javascript" src="https://www.vesselfinder.com/aismap.js"></script>
+  </div>
+
+  <script type="text/javascript">
     (function () {
-      var IMO = "9555723";
-      var REFRESH_MINUTES = 5;
-      var BASE_URL = "https://www.vesselfinder.com/aismap?imo=" + encodeURIComponent(IMO);
-
-      var mapFrame = document.getElementById("aisMap");
-      var lastUpdatedEl = document.getElementById("lastUpdated");
-      var statusDot = document.getElementById("statusDot");
-      var refreshBtn = document.getElementById("refreshBtn");
-      var fallbackMsg = document.getElementById("fallbackMsg");
-
-      var refreshMs = REFRESH_MINUTES * 60 * 1000;
-      var timerId = null;
-
-      function formatTime(date) {
-        try {
-          return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-        } catch (e) {
-          return date.getHours() + ":" + (date.getMinutes() < 10 ? "0" : "") + date.getMinutes();
-        }
+      var el = document.getElementById("updated");
+      var d = new Date();
+      try {
+        el.textContent = "Loaded " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      } catch (e) {
+        el.textContent = "Loaded " + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
       }
-
-      function updateStatus() {
-        if (navigator.onLine === false) {
-          statusDot.className = "status-dot offline";
-          statusDot.title = "Offline";
-        } else {
-          statusDot.className = "status-dot";
-          statusDot.title = "Online";
-        }
-      }
-
-      function loadMap() {
-        updateStatus();
-        if (navigator.onLine === false) {
-          lastUpdatedEl.textContent = "Offline — retrying";
-          fallbackMsg.textContent = "No network connection detected.";
-          return;
-        }
-        mapFrame.src = BASE_URL + "&_t=" + new Date().getTime();
-        lastUpdatedEl.textContent = "Updated " + formatTime(new Date());
-      }
-
-      mapFrame.addEventListener("load", function () {
-        fallbackMsg.style.display = "none";
-      });
-
-      refreshBtn.addEventListener("click", function () {
-        loadMap();
-        startAutoRefresh();
-      });
-
-      window.addEventListener("online", function () {
-        loadMap();
-        startAutoRefresh();
-      });
-
-      window.addEventListener("offline", updateStatus);
-
-      function startAutoRefresh() {
-        if (timerId !== null) {
-          clearInterval(timerId);
-        }
-        timerId = setInterval(loadMap, refreshMs);
-      }
-
-      loadMap();
-      startAutoRefresh();
     })();
   </script>
 </body>
